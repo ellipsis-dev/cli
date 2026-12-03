@@ -304,21 +304,21 @@ List and audit what agents have done:
 el session list --limit 20                  # one page; --agent, --status, --source, --author, --days, --since, -m key=value
 el session list --cursor <cursor>           # the next page, from the previous page's next_cursor
 el session list --event '{"body": {"pull_request": {"number": 42}}}' --json   # sessions whose webhook contains these fields; event is {integration, headers, body}
-el session record <session-id>              # the stored transcript, one line per record
+el session record <session-id>              # one page of the stored transcript, one line per record
 el session export <session-id>              # a link to a zip of the whole session
 el budget                                   # prepaid credit and trailing 1, 7, and 28 day spend
 el usage                                    # this period's tokens and cost by model
 ```
 
-`el session list` returns one page of up to 50 sessions. `el session record`
-returns the whole log unless `--limit` is passed, and then pages the same way.
-With `--json` the body is printed as the API sent it, so `has_more` and
-`next_cursor` are in it. Read `next_cursor` from the body and repeat the same
+Every list has the same shape: `items`, `has_more`, and `next_cursor`. A list
+that pages returns up to 50 rows; `--limit` takes up to 200, and up to 1000
+for `el session record`. With `--json` the body is printed as the API sent
+it, so `has_more` and `next_cursor` are in it. Read `next_cursor` from the body and repeat the same
 call with `--cursor <next_cursor>` until `has_more` is false. Without `--json`
 the output ends with `next: --cursor <cursor>` while more exist.
 
 ```sh
-el session list --since "2026-11-01" --json                        # page 1: {"sessions": [...], "has_more": true, "next_cursor": "..."}
+el session list --since "2026-11-01" --json                        # page 1: {"items": [...], "has_more": true, "next_cursor": "..."}
 el session list --since "2026-11-01" --json --cursor <next_cursor> # page 2, same filters
 ```
 
