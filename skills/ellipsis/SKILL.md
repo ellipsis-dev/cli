@@ -566,17 +566,17 @@ Everything above in depth at https://www.ellipsis.dev/docs. The agent-readable
 index is https://www.ellipsis.dev/llms.txt, and https://www.ellipsis.dev/llms-full.txt
 is every page in one file.
 
-- Agents as code: https://www.ellipsis.dev/docs/agents#deploy-from-git
+- Agents as code: https://www.ellipsis.dev/docs/agents#saving-a-task
 - Sessions: https://www.ellipsis.dev/docs/sessions
 - Quick start: https://www.ellipsis.dev/docs/quick-start
 - Agent config reference: https://www.ellipsis.dev/docs/agents/schema
 - Triggers: https://www.ellipsis.dev/docs/agents/triggers
 - Environments: https://www.ellipsis.dev/docs/environments
 - Permissions: https://www.ellipsis.dev/docs/permissions
-- Conversations: https://www.ellipsis.dev/docs/sessions/lifecycle#conversation
-- Skills: https://www.ellipsis.dev/docs/agents/schema#add-a-codex-skill
+- Conversations: https://www.ellipsis.dev/docs/sessions#sending-a-follow-up
+- Skills: https://www.ellipsis.dev/docs/agents#connecting-tools-and-integrations
 - REST API reference: https://www.ellipsis.dev/docs/api
-- Models: https://www.ellipsis.dev/docs/models
+- Models: https://www.ellipsis.dev/docs/sessions#models
 - Budgets: https://www.ellipsis.dev/docs/budgets
 - Pricing: https://www.ellipsis.dev/docs/pricing
 - Code review: https://www.ellipsis.dev/docs/code-review

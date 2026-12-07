@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  Run Claude Code, Codex, and Gemini sessions in the cloud<br>
+  Run Claude Code, Codex, and Gemini agents in the cloud<br>
   with configurable environments, permissions, and budgets.
 </p>
 
