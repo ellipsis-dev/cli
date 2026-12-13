@@ -575,7 +575,7 @@ is every page in one file.
 - Permissions: https://www.ellipsis.dev/docs/permissions
 - Conversations: https://www.ellipsis.dev/docs/sessions#sending-a-follow-up
 - Skills: https://www.ellipsis.dev/docs/agents#connecting-tools-and-integrations
-- REST API reference: https://www.ellipsis.dev/docs/api
+- REST API reference: https://www.ellipsis.dev/docs/sdk
 - Models: https://www.ellipsis.dev/docs/sessions#models
 - Budgets: https://www.ellipsis.dev/docs/budgets
 - Pricing: https://www.ellipsis.dev/docs/pricing
