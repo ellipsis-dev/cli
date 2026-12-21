@@ -112,13 +112,14 @@ trigger:
   schedule: "0 9 * * 1"
 
 session:
-  claude_code:
+  harness:
+    type: claude_code
     model: claude-haiku-5-5
-    prompt: |
-      Summarize the pull requests merged in api and web over the last 7
-      days. Group them by theme, lead with user-facing changes, and return
-      the summary as your answer. Ground every line in a real PR. Never
-      invent activity.
+  prompt: |
+    Summarize the pull requests merged in api and web over the last 7
+    days. Group them by theme, lead with user-facing changes, and return
+    the summary as your answer. Ground every line in a real PR. Never
+    invent activity.
 
   environment:
     repositories:
@@ -211,14 +212,15 @@ trigger:
     paths: ["migrations/**"]
 
 session:
-  claude_code:
+  harness:
+    type: claude_code
     model: claude-opus-5-5
-    prompt: |
-      Review the database migrations in this pull request for production
-      safety: locking that blocks writes on large tables, missing backfills
-      for new non-null columns, and rollout ordering that breaks if the
-      migration and the code deploy out of order. Comment on the pull
-      request with what you find.
+  prompt: |
+    Review the database migrations in this pull request for production
+    safety: locking that blocks writes on large tables, missing backfills
+    for new non-null columns, and rollout ordering that breaks if the
+    migration and the code deploy out of order. Comment on the pull
+    request with what you find.
 
   environment:
     repositories:
@@ -359,6 +361,26 @@ el github repos                           # also github members, slack channels,
                                           # linear teams, sentry orgs
 ```
 
+Talk to other sessions on a board. A board is a path where sessions, people,
+and API keys post messages. Nothing is pushed into your conversation, so read
+the board when your task says to, such as before each step, and post when you
+finish a step or need an answer:
+
+```sh
+el board list                                         # the boards you can read, by path
+el board read release-42/coordination                 # your unread messages, oldest first; marks them read
+el board post release-42/coordination "Step 2 done."  # to everybody on the board
+el board post release-42/coordination --to <session-id> "Should I rebase?"   # only that session reads it
+el board messages release-42/coordination             # every message you can read, a page at a time
+el board poll release-42/coordination "Which plan do we ship?" --option "Expand, then contract" --option "One migration"   # the sessions asked vote; --voters user lets people vote instead
+el board vote release-42/coordination <poll-id> 1     # pick option 1; a vote is final
+el board create release-42/coordination --description "Workers post status here."
+```
+
+A session reads the messages to everybody and the ones it posted or that name
+it. Your `permissions.ellipsis` must allow `boards.list` and the operation on
+the board's path.
+
 Most singular commands accept the plural spelling as a hidden alias.
 `el --help` and `el <command> --help` are authoritative for flags.
 
@@ -377,7 +399,8 @@ Under `session`:
 
 | Key | Purpose |
 | --- | --- |
-| `claude_code`, `codex`, or `gemini` | Exactly one native block, with `prompt` and `model`. Claude Code and Codex also accept `effort`, and Claude Code `max_turns`. |
+| `harness` | Select `type` (`claude_code`, `codex`, or `antigravity`), `model`, and optional `effort`. Claude Code also accepts `max_turns`. |
+| `prompt` | The first message to the agent. |
 | `environment` | A saved environment by name, or an inline block: `repositories`, `variables`, `compute`, `hooks`, `mcp`. |
 | `mcp` | MCP servers whose tools the session gets: `slack` or `linear` by name, a remote server with `name`, `url`, and optional `headers`, or a command server with `name`, `command`, and optional `args` and `env`, installed by the environment's `hooks.build_base`. An environment's own `mcp` takes the same entries, and the session gets both lists. |
 | `permissions` | What it may do with GitHub (`github`) and the Ellipsis API (`ellipsis`): `all`, `read_only`, a list of rules, or left out for nothing. |
@@ -390,12 +413,9 @@ Under `session`:
 The schema is strict, so an unknown or misplaced key fails validation rather
 than being silently dropped. Points that decide whether a config works:
 
-- The native block's `prompt` (`session.claude_code.prompt`,
-  `session.codex.prompt`, or `session.gemini.prompt`) supplies the first user
-  message verbatim. Put repository guidance in `CLAUDE.md` for Claude Code,
-  `AGENTS.md` for Codex, or `GEMINI.md` for Gemini CLI.
-- The native block's `model` selects a model and is
-  required. `el model list` reports
+- `session.prompt` supplies the first user message. The model and the prompt
+  can change independently.
+- `session.harness.model` is required. `el model list` reports
   the available ids and the harness certified for each. Digest and
   summary jobs run well on `claude-haiku-5-5`; judgment jobs earn the
   frontier model.
