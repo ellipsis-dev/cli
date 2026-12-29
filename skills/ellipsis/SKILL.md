@@ -1,6 +1,6 @@
 ---
 name: ellipsis
-description: What the Ellipsis platform is and how to drive it with the `ellipsis` CLI. Use when the user mentions Ellipsis, wants to run or deploy coding agents in the cloud, govern agents with budgets and scoped permissions, automate work on GitHub, Slack, Linear, or Sentry events, hand a local task off to a background agent, or asks about the `ellipsis` CLI.
+description: What the Ellipsis platform is and how to drive it with the `ellipsis` CLI. Use when the user mentions Ellipsis, wants to run or deploy coding agents in the cloud, govern agents with budgets and scoped permissions, automate work on GitHub, Slack, or Linear events, hand a local task off to a background agent, or asks about the `ellipsis` CLI.
 ---
 
 # Ellipsis
@@ -42,7 +42,7 @@ the logs of a session they do not own.
 - **Governed.** Budgets, scoped credentials, and the audit trail are the
   platform's job, not each developer's.
 - **Always on.** Agents trigger on GitHub events, new Slack channels, new
-  Linear issues, Sentry alerts, or a schedule, and an `@ellipsis` mention on
+  Linear issues, or a schedule, and an `@ellipsis` mention on
   GitHub, Slack, or Linear starts a session in the thread. Work starts when the event fires, not when
   someone opens a laptop.
 
@@ -57,11 +57,15 @@ pull requests to review and a list of reviewers, each a session with its own
 prompt and model. Each push gets at most one review on the pull request,
 combining every reviewer's comments.
 
-Surfaces: the dashboard at app.ellipsis.dev, the REST API at
-api.ellipsis.dev, and the `ellipsis` CLI. All three drive the same API.
-Pricing is usage based: sessions spend USD credits on tokens at the model's rate,
-with no markup on tokens. You load your account by buying credits, with a 10%
-fee on each purchase. There are no seats.
+Surfaces: the dashboard, the REST API, and the `ellipsis` CLI. All three drive
+the same API. In a session, `ELLIPSIS_API_BASE_URL` is the address of the API
+the session belongs to. Read it rather than assume one: a company can run
+Ellipsis in its own cloud, at its own address. The managed platform is at
+app.ellipsis.dev and api.ellipsis.dev.
+
+Pricing on the managed platform is usage based: sessions spend USD credits on
+tokens at the model's rate, with no markup on tokens. You load your account by
+buying credits, with a 10% fee on each purchase. There are no seats.
 
 ## When to reach for Ellipsis
 
@@ -69,15 +73,15 @@ fee on each purchase. There are no seats.
   trigger. Schedules deploy on merge, with no CI workflow or scheduler to host.
 - **"Do X when Y happens"**: a react trigger on pull requests, pushes, GitHub
   issues, CI checks, check suites, workflow runs, commit statuses, published
-  releases, Linear issues, Sentry alerts, or Slack channel creation.
+  releases, Linear issues, or Slack channel creation.
 - **Questions in a thread**: mention `@ellipsis` on GitHub, Slack, or Linear.
   The built-in responder needs no configuration and answers in the thread.
 - **Delegation from scripts or CI**: `el --model claude-opus-5-5 "..."` or `POST /v1/sessions`. With `--watch` it streams into the log and exits nonzero
   when the session ends with an error, so it works as a gate.
 
 Things teams actually build: screenshot every pull request that touches the
-frontend so reviewers see the change; investigate Sentry alerts when they fire
-and post the root cause on the issue; require a migration file on any pull
+frontend so reviewers see the change; investigate a CI check when it fails
+and post the root cause on the pull request; require a migration file on any pull
 request that touches the database; keep pull request descriptions current on
 every push.
 
@@ -183,7 +187,7 @@ demand from the CLI, API, or dashboard.
   no event.
 - `type: react` plus exactly one typed surface block. The surfaces are
   `pull_request`, `push`, `issue`, `check_run`, `check_suite`, `workflow_run`,
-  `status`, `release`, `linear_issue`, `sentry`, and `slack_channel`. Zero or two surface blocks
+  `status`, `release`, `linear_issue`, and `slack_channel`. Zero or two surface blocks
   fail validation.
 
 Mentions are not a trigger. To replace the built-in `@ellipsis` responder,
@@ -241,9 +245,8 @@ session:
 - `issue.on` takes `opened`, `closed`, `commented`. `linear_issue.on` takes
   `opened`, `updated`, and `delegated`. `check_run.on`, `check_suite.on`,
   `workflow_run.on`, and `status.on` take the state GitHub reports, such as
-  `passed` and `failed`, and `release.on` takes `published`. `sentry.on` takes
-  `issue_alert` and `metric_alert`. `push` and `slack_channel` have no `on`
-  list.
+  `passed` and `failed`, and `release.on` takes `published`. `push` and
+  `slack_channel` have no `on` list.
 - Every filter except `for` defaults to matching everything: `repositories`,
   `base`, `head`, `branch`, `draft`, `labels`, `paths`, `projects`. `paths` globs are
   include-only, and a negated `!` pattern fails validation.
@@ -254,10 +257,7 @@ session:
 - Trigger `repositories` is the watch set and is independent of
   `environment.repositories`, the clone set. The triggering repository is always
   cloned.
-- An issue alert starts at most one session per Sentry issue every 6 hours, so
-  an alert storm produces one investigation, not dozens of duplicates; a metric
-  alert starts one only when it turns critical. Webhook deliveries are deduplicated, so a replay never
-  double-runs an agent.
+- Webhook deliveries are deduplicated, so a replay never double-runs an agent.
 - A session stays open for follow-ups unless `conversation.interactive` is
   `false`, for cron and react sessions too: follow-ups keep the whole exchange
   and the working tree, and a conversation costs near nothing between turns.
@@ -303,7 +303,7 @@ the session ends without an error.
 List and audit what agents have done:
 
 ```sh
-el session list --limit 20                  # one page; --agent, --status, --source, --author, --days, --since, -m key=value
+el session list --limit 20                  # one page; --agent, --status, --source, --days, --since, -m key=value
 el session list --cursor <cursor>           # the next page, from the previous page's next_cursor
 el session list --event '{"body": {"pull_request": {"number": 42}}}' --json   # sessions whose webhook contains these fields; event is {integration, headers, body}
 el session record <session-id>              # one page of the stored transcript, one line per record
@@ -337,8 +337,12 @@ el agent edit <agent-id> --file .ellipsis/agents/my-agent.yaml   # replace its d
 el agent delete <agent-id>                # delete it; it stops and frees its name
 el agent link <agent-id> --repo api       # move it into a repository, via a pull request
 el agent unlink <agent-id>                # take it over from its file
-el model list                             # model ids, the harness each runs in, and the default
+el model list                             # model ids, the harness each runs in, who serves it, and the default
 el model use claude-opus-5-5              # set the model a bare prompt runs on
+el provider list                          # the providers that take the account's own key, and which have one
+printenv E2B_API_KEY | el provider set e2b   # run the account's environments on its own E2B key
+printenv OPENAI_API_KEY | el provider set openai   # store the account's own OpenAI key
+el model set gpt-6.2-sol --provider openai   # run a model on the account's own OpenAI key
 ```
 
 An agent is owned by one of two writers, and that is what these verbs move.
@@ -358,13 +362,30 @@ el variable set NPM_TOKEN=...             # or --from-file .env; values are writ
 el variable list                          # names and timestamps only
 el integration                            # what is connected, in one table
 el github repos                           # also github members, slack channels,
-                                          # linear teams, sentry orgs
+                                          # linear teams
 ```
 
+An artifact is a file the account keeps after the session ends. People and
+other sessions with access to its path can download it by ID. Upload prints
+the ID to share. Update prints a new ID and leaves the old ID readable.
+
+```bash
+el artifact upload checkout.png --path reports/checkout.png
+el artifact list --path 'reports/*' --history
+el artifact get <artifact-id>
+el artifact download <artifact-id> --output checkout.png
+el artifact update <artifact-id> revised.png
+```
+
+The limit is 16 MiB per file. Downloads need access to S3. Sessions can use
+`artifacts.create`, `artifacts.list`, `artifacts.get`, and `artifacts.update`
+on the paths their permissions allow. Only account administrators can delete.
+
 Talk to other sessions on a board. A board is a path where sessions, people,
-and API keys post messages. Nothing is pushed into your conversation, so read
-the board when your task says to, such as before each step, and post when you
-finish a step or need an answer:
+and API keys post messages. Nothing on a board is pushed into your
+conversation, unless you belong to a swarm that pushes, so read the board when
+your task says to, such as before each step, and post when you finish a step or
+need an answer:
 
 ```sh
 el board list                                         # the boards you can read, by path
@@ -380,6 +401,27 @@ el board create release-42/coordination --description "Workers post status here.
 A session reads the messages to everybody and the ones it posted or that name
 it. Your `permissions.ellipsis` must allow `boards.list` and the operation on
 the board's path.
+
+A swarm is a set of sessions started together to work on one task. They share
+the swarm's board, `swarms/<swarm-id>`, and the system prompt of each one says
+so. A session in a swarm always reads and posts on its own board, reads its own
+swarm, and lists the swarm's sessions, whatever its `permissions.ellipsis` say.
+Closing the swarm and listing its files follow your permissions:
+
+```sh
+el swarm get <swarm-id>                               # the swarm, and each session's status and annotations
+el artifact list --swarm <swarm-id>                   # the files the swarm's sessions uploaded
+el swarm close <swarm-id>                             # once the whole task is done; stops every session, yours too
+el swarm create -f swarm.yaml                         # start a swarm of your own from a request body
+```
+
+When the swarm pushes, the board's messages arrive in your conversation by
+themselves. Messages that name you, polls you can vote on, and the results of
+your own polls wake you when you are idle. Messages to everybody and the
+results of other polls arrive while you work and never wake you. When the swarm
+doesn't push, read its board as above. A poll on a swarm's board that only
+sessions vote on closes once every session it asks has voted, so vote on your
+own poll right after you post it.
 
 Most singular commands accept the plural spelling as a hidden alias.
 `el --help` and `el <command> --help` are authoritative for flags.
@@ -399,12 +441,12 @@ Under `session`:
 
 | Key | Purpose |
 | --- | --- |
-| `harness` | Select `type` (`claude_code`, `codex`, or `antigravity`), `model`, and optional `effort`. Claude Code also accepts `max_turns`. |
+| `harness` | Select `type` (`claude_code`, `codex`, or `antigravity`), `model`, optional `effort`, and optional `settings`, the harness's own settings written out or the `path` and `repository` of a settings file. Claude Code also accepts `max_turns`. |
 | `prompt` | The first message to the agent. |
 | `environment` | A saved environment by name, or an inline block: `repositories`, `variables`, `compute`, `hooks`, `mcp`. |
 | `mcp` | MCP servers whose tools the session gets: `slack` or `linear` by name, a remote server with `name`, `url`, and optional `headers`, or a command server with `name`, `command`, and optional `args` and `env`, installed by the environment's `hooks.build_base`. An environment's own `mcp` takes the same entries, and the session gets both lists. |
 | `permissions` | What it may do with GitHub (`github`) and the Ellipsis API (`ellipsis`): `all`, `read_only`, a list of rules, or left out for nothing. |
-| `skills` | Skills to install beyond what the cloned repositories provide (Codex). |
+| `skills` | Skills to install beyond what the cloned repositories provide (Codex and Antigravity). |
 | `output` | `json_schema`: a JSON Schema contract, so downstream code gets typed data. |
 | `budget` | `session`, `day`, `week`, `month`, in US dollars. |
 | `conversation` | `interactive`: whether the session stays open for follow-ups; default `true`. |
@@ -505,8 +547,11 @@ Credentials are scoped and short-lived:
   through the dashboard, API, or CLI, so rotation is one update in one place. An
   inline `value:` is for non-secret settings only.
 - Model calls route through Ellipsis with a per-session key. A real provider key
-  never enters an environment. Every session pays for tokens from Ellipsis
-  credits. Your own plan or LLM gateway is not supported.
+  never enters an environment. Sessions pay for tokens and compute from Ellipsis
+  credits, except on the account's own keys. With an E2B key, E2B bills the
+  account for its environments. With an Anthropic or OpenAI key, that provider
+  bills it for the models an administrator sets to `anthropic` or `openai`. Your
+  own plan or LLM gateway is not supported.
 
 Session logs are not redacted: they record whatever setup scripts and the agent
 print, so keep your hooks from echoing a value.
