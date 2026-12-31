@@ -32,5 +32,5 @@ curl -fsSL https://ellipsis.dev/install.sh | sh
 
 ```sh
 el auth login
-el --model claude-opus-5-5 "Find and fix the failing test."
+el session start --model claude-opus-5-5 "Find and fix the failing test."
 ```

@@ -76,7 +76,7 @@ buying credits, with a 10% fee on each purchase. There are no seats.
   releases, Linear issues, or Slack channel creation.
 - **Questions in a thread**: mention `@ellipsis` on GitHub, Slack, or Linear.
   The built-in responder needs no configuration and answers in the thread.
-- **Delegation from scripts or CI**: `el --model claude-opus-5-5 "..."` or `POST /v1/sessions`. With `--watch` it streams into the log and exits nonzero
+- **Delegation from scripts or CI**: `el session start --model claude-opus-5-5 "..."` or `POST /v1/sessions`. With `--watch` it streams into the log and exits nonzero
   when the session ends with an error, so it works as a gate.
 
 Things teams actually build: screenshot every pull request that touches the
@@ -85,9 +85,9 @@ and post the root cause on the pull request; require a migration file on any pul
 request that touches the database; keep pull request descriptions current on
 every push.
 
-Not a fit: a single task that needs more than 22 hours of continuous work (one
+Not a fit: a single task that needs more than 7.5 hours of continuous work (one
 message's work is capped by `environment.compute.timeout`, 4 hours by default
-and 22 hours at most), or a workflow that must run on the user's own machine.
+and 7.5 hours at most), or a workflow that must run on the user's own machine.
 
 ## Agents as code
 
@@ -168,7 +168,7 @@ access.
 For an agent a pull request will not trigger, run the file directly instead:
 
 ```sh
-el --config-file .ellipsis/agents/recent-work-summary.yaml --watch
+el session start --config-file .ellipsis/agents/recent-work-summary.yaml --watch
 ```
 
 That runs the file's `session:` block as a one-off session, without touching the
@@ -283,20 +283,20 @@ wins: the environment variable, then the token stored in `~/.ellipsis/config.jso
 Start and follow work:
 
 ```sh
-el --model claude-opus-5-5 "triage the failing CI on api"   # a bare ad-hoc session
-el agent start <agent-id> ["..."]                   # start an agent session; a prompt replaces its own
-el --config-file .ellipsis/agents/my-agent.yaml --watch
+el session start --model claude-opus-5-5 "triage the failing CI on api"   # a one-off session
+el agent start <agent-id>                           # start an agent session, with its saved prompt and settings
+el session start --config-file .ellipsis/agents/my-agent.yaml --watch
 el session get <session-id> --watch                 # follow the session until it is idle or closed
 el session stop <session-id>
 ```
 
-With no config source, a bare prompt needs a model, from `--model` or `el model use <model-id>`, and runs the bare ad-hoc
+With no config file, `el session start` needs a model, from `--model` or `el model use <model-id>`, and runs the bare ad-hoc
 config (no instructions of your own, in the built-in basic environment), so the
 prompt is the sole instruction. The CLI also sends the repository you are standing in, and
-the server clones it. Per-session overrides need no config edit: `--model`,
-`--repo`, `--timeout`, `--budget`, and `--override` for a full
-partial config patch. `--rebuild` skips the saved
-environment. `--detach` returns immediately. `--watch --quiet` prints only the session's
+the server clones it. Flags change its settings with no config edit: `--model`,
+`--repo`, `--budget`, and `--override` for a full
+partial config patch. `el agent start` takes none of these. `--rebuild` skips the saved
+environment. A start returns immediately unless you pass `--watch`. `--watch --quiet` prints only the session's
 status transitions and how it ended, and either watch form exits `0` only when
 the session ends without an error.
 
@@ -338,9 +338,8 @@ el agent delete <agent-id>                # delete it; it stops and frees its na
 el agent link <agent-id> --repo api       # move it into a repository, via a pull request
 el agent unlink <agent-id>                # take it over from its file
 el model list                             # model ids, the harness each runs in, who serves it, and the default
-el model use claude-opus-5-5              # set the model a bare prompt runs on
+el model use claude-opus-5-5              # set the model `el session start` uses by default
 el provider list                          # the providers that take the account's own key, and which have one
-printenv E2B_API_KEY | el provider set e2b   # run the account's environments on its own E2B key
 printenv OPENAI_API_KEY | el provider set openai   # store the account's own OpenAI key
 el model set gpt-6.2-sol --provider openai   # run a model on the account's own OpenAI key
 ```
@@ -355,11 +354,32 @@ into a repository (by pull request; it keeps running unchanged until the merge)
 and `el agent unlink` takes one back from its file, leaving the file in
 place, inert.
 
+Every operation of the API has a command, so look for one before you write a
+request by hand. `el --help` lists the nouns, and `--help` on a command shows its
+flags and the route it calls. A `create` or `edit` that takes a whole
+definition reads it from a YAML or JSON file with `-f`:
+
+```sh
+el function list                                      # your functions
+el function create -f function.yaml                   # create one, live at once
+el function run create <function-id> -i '{...}' --wait   # run it and wait up to 45 seconds
+el function run logs <function-id> <run-id>           # what the run printed
+el review list --repo api                             # code reviews; el review get <review-id> shows the comments
+el agent eval run create <agent-id> <eval-id> -f run.yaml   # run an eval on the agents the file lists
+el session message create <session-id> --message "Also fix the docs."   # send a message to a session
+el webhook delivery list --status failed              # the webhook deliveries that failed
+```
+
 Platform and integrations:
 
 ```sh
-el variable set NPM_TOKEN=...             # or --from-file .env; values are write-only
-el variable list                          # names and timestamps only
+el variable set NPM_TOKEN=... --type environment_variable   # or --from-file .env;
+                                          # a new one needs a type, and values
+                                          # are write-only
+el variable set NPM_TOKEN --agent triage  # only this agent gets it; also --function,
+                                          # --no-agents, --no-functions, --all-agents,
+                                          # --all-functions; the value stays
+el variable list                          # names and who gets each, never values
 el integration                            # what is connected, in one table
 el github repos                           # also github members, slack channels,
                                           # linear teams
@@ -501,8 +521,8 @@ Four `environment.hooks` define setup and checks, each with a different lifetime
   minutes. Neither cached hook scrubs files, so never write a secret to disk
   here.
 - `hooks.before_start`: runs every time a session starts or resumes, never
-  cached, for session-scoped setup such as authenticating a CLI. Capped at 5
-  minutes. Legacy `post_start` and `post_clone` run at this point but cannot be
+  cached, for session-scoped setup such as authenticating a CLI or starting a
+  database. Capped at 5 minutes. Legacy `post_start` and `post_clone` run at this point but cannot be
   combined with the three above.
 - `hooks.validate`: runs last, after `before_start`, every time a session
   starts or resumes and in a pull request's environment check; never cached.
@@ -514,15 +534,16 @@ A non-zero exit from any of them fails the message with reason
 and commit, keyed also on the `build_base` and `after_checkout` scripts, the
 `build_base.inputs` files, variable values, and GitHub token scope; a new commit reruns only `after_checkout`, so repeat sessions start in
 seconds instead of reinstalling dependencies.
-`el --config-file <path> --rebuild --watch`
+`el session start --config-file <path> --rebuild --watch`
 provisions through a fresh full build and streams every phase, which is how you
 prove an environment before merging.
 
-`environment.compute.timeout` is the longest one message's work may run before
-it is stopped, 1m to 22h, default 4h; the message ends `stopped` with reason
-`timeout`. `environment.compute.idle` is how long the environment stays awake
-after the agent finishes with no message waiting, 10s to 1h, default 10m; then
-it pauses, and the next message resumes it with its files and processes.
+`environment.compute.idle` is how long the environment stays awake
+after the agent finishes with no message waiting, 10s to 7h30m, default 10m; then
+it stops, and the next message continues in a new environment with the same
+files. Programs left running end with the old one. An environment runs for at
+most 7h30m in all. A message the agent is still working on by then ends
+`stopped` with reason `timeout`, and the next message continues in a new one.
 
 Credentials are scoped and short-lived:
 
@@ -542,16 +563,25 @@ Credentials are scoped and short-lived:
   rules, or left out for nothing. Because permissions are YAML in git, every
   agent's blast radius is explicit and reviewed.
 - Other credentials enter as `environment.variables`. Store the value once with
-  `el variable set`, then name it in the config. The name list is the scope, so
-  only agents that name a variable receive its value. Stored values are write-only and never readable back
+  `el variable set`, then name it in the config. Only agents and functions that
+  name a variable receive its value, and `--agent` and `--function` on
+  `el variable set` limit it further to the ones they name, whatever a config
+  says. One left out starts without the variable, and the setup log names it. A
+  stored value reaches the
+  `before_start` and `validate` hooks and the agent. A build that needs it says
+  so, as in `available_to: [build_base]`, and a variable that lists no `runtime`
+  is never set for the agent. To let an agent use a service without having its
+  key, store it with `--type network --host api.stripe.com --header
+  'Authorization: Bearer ${STRIPE_API_KEY}'`. The variable then holds a
+  placeholder, and Ellipsis adds the header to every HTTPS request to that host,
+  which a `permissions.internet` list must include. Stored values are write-only and never readable back
   through the dashboard, API, or CLI, so rotation is one update in one place. An
   inline `value:` is for non-secret settings only.
 - Model calls route through Ellipsis with a per-session key. A real provider key
   never enters an environment. Sessions pay for tokens and compute from Ellipsis
-  credits, except on the account's own keys. With an E2B key, E2B bills the
-  account for its environments. With an Anthropic or OpenAI key, that provider
-  bills it for the models an administrator sets to `anthropic` or `openai`. Your
-  own plan or LLM gateway is not supported.
+  credits, except tokens on the account's own keys. With an Anthropic or OpenAI
+  key, that provider bills the account for the models an administrator sets to
+  `anthropic` or `openai`. Your own plan or LLM gateway is not supported.
 
 Session logs are not redacted: they record whatever setup scripts and the agent
 print, so keep your hooks from echoing a value.
@@ -633,7 +663,7 @@ is every page in one file.
 
 - Agents as code: https://www.ellipsis.dev/docs/agents#saving-a-task
 - Sessions: https://www.ellipsis.dev/docs/sessions
-- Quick start: https://www.ellipsis.dev/docs/quick-start
+- Quick start: https://www.ellipsis.dev/docs/sdk/quick-start
 - Agent config reference: https://www.ellipsis.dev/docs/agents/schema
 - Triggers: https://www.ellipsis.dev/docs/agents/triggers
 - Environments: https://www.ellipsis.dev/docs/environments
@@ -644,5 +674,5 @@ is every page in one file.
 - Models: https://www.ellipsis.dev/docs/sessions#models
 - Budgets: https://www.ellipsis.dev/docs/budgets
 - Pricing: https://www.ellipsis.dev/docs/pricing
-- Code review: https://www.ellipsis.dev/docs/code-review
+- Code review: https://www.ellipsis.dev/docs/use-cases/code-review/overview
 - Security: https://www.ellipsis.dev/docs/security
